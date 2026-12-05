@@ -27,7 +27,7 @@ for (const href of hrefs) {
 
 function localFile(url) {
   const clean = url.split('#')[0].split('?')[0];
-  if (!clean || /^(?:https?:|mailto:|tel:|#)/i.test(clean)) return null;
+  if (!clean || /^(?:https?:|mailto:|tel:|data:|#)/i.test(clean)) return null;
   return resolve(root, decodeURIComponent(clean));
 }
 
