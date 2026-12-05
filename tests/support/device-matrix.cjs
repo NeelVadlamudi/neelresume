@@ -104,7 +104,7 @@ function inspectLayout(device) {
       }
     }
   }
-  const header = [...document.querySelector('.header-bar').children].map(box);
+  const header = [...document.querySelector('.site-header .nav').children].map(box);
   const headerCollision = header.some((r, i) => header.slice(i + 1).some(s => intersects(r,s))) ||
     header.some(r => r.left < 0 || r.right > innerWidth + 1 || r.top < 0);
   const overlaps = [];
@@ -126,8 +126,8 @@ function inspectLayout(device) {
   const hero = box(document.querySelector('.hero'));
   const heroContent = [...document.querySelectorAll('.hero-copy,.pipe')].map(box);
   const heroCut = heroContent.some(r => r.top < hero.top - 1 || r.bottom > hero.bottom + 1);
-  const pipe = document.querySelector('.pipe'), pipeBounds = box(pipe);
-  const pipelineFits = [...pipe.children].every(el => box(el).left >= pipeBounds.left - 1 && box(el).right <= pipeBounds.right + 1);
+  const pipe = document.querySelector('.pipe'), pipeBounds = pipe ? box(pipe) : null;
+  const pipelineFits = !pipe || [...pipe.children].every(el => box(el).left >= pipeBounds.left - 1 && box(el).right <= pipeBounds.right + 1);
   const hinge = device.hinge;
   let hingeCrossing = [];
   if (hinge) {
@@ -144,7 +144,7 @@ function inspectLayout(device) {
     safeAreaOK = header.every(r => r.top >= top - 1 && r.left >= left - 1 && r.right <= innerWidth - right + 1);
     const content = document.querySelector('.hero-grid'), s = getComputedStyle(content);
     safeAreaOK &&= box(content).left + parseFloat(s.paddingLeft) >= left && box(content).right - parseFloat(s.paddingRight) <= innerWidth - right;
-    safeAreaOK &&= parseFloat(getComputedStyle(document.querySelector('.site-footer')).paddingBottom) >= bottom;
+    safeAreaOK &&= parseFloat(getComputedStyle(document.querySelector('.footer')).paddingBottom) >= bottom;
   }
   const scrollWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
   return {
