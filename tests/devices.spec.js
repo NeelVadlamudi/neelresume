@@ -25,9 +25,23 @@ test.describe('adaptable display', () => {
         expect(skip.height).toBeGreaterThanOrEqual(44);
         if (device.hinge) {
           // The single reading pane must remain scrollable and all sections reachable.
-          for (const [name, id] of [['Work', 'work-title'], ['Experience', 'experience-title'], ['Contact', 'contact-title']]) {
+          // At <=760px wide the design hides the Fit and Projects nav links, so
+          // only the always-visible links are exercised there.
+          const navCases = device.options.viewport.width <= 760
+            ? [['Evidence', 'evidence'], ['Contact', 'contact']]
+            : [['Evidence', 'evidence'], ['Fit', 'fit'], ['Projects', 'projects'], ['Contact', 'contact']];
+          for (const [name, id] of navCases) {
             await page.getByRole('link', { name, exact: true }).click();
-            const heading = await page.locator(`#${id}`).boundingBox();
+            // Anchor jumps animate (the page sets scroll-behavior:
+            // smooth), so wait for the heading to come to rest before
+            // measuring where it landed; the assertions are unchanged.
+            let heading;
+            await expect.poll(async () => {
+              const first = await page.locator(`#${id} h2`).first().boundingBox();
+              await page.waitForTimeout(60);
+              heading = await page.locator(`#${id} h2`).first().boundingBox();
+              return !!first && !!heading && Math.abs(first.y - heading.y) < 0.5;
+            }, { timeout: 5000 }).toBe(true);
             const header = await page.locator('.site-header').boundingBox();
             expect(heading.y).toBeGreaterThanOrEqual(header.height - 1);
             const readingHeight = device.hinge.orientation === 'horizontal' ? device.hinge.offset : device.options.viewport.height;

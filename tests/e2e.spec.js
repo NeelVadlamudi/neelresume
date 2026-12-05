@@ -6,23 +6,14 @@ const allow = JSON.parse(readFileSync(new URL('./allowlist.json', import.meta.ur
 
 const liveSites = [
   ['Open live Lantern (opens in a new tab)', 'https://neelvadlamudi.github.io/lantern/'],
+  ['Open live CDC Outbreak Agent (opens in a new tab)', 'https://neelvadlamudi.github.io/cdc-outbreak-dashboard/'],
   ['Open live Demand Pulse (opens in a new tab)', 'https://neelvadlamudi.github.io/demand-pulse/'],
-  ['Open live CDC (opens in a new tab)', 'https://neelvadlamudi.github.io/cdc-outbreak-dashboard/'],
-  ['Open live Mirage (opens in a new tab)', 'https://neelvadlamudi.github.io/mirage/'],
 ];
 
 const repositories = [
   ['Repository for Lantern (opens in a new tab)', 'https://github.com/NeelVadlamudi/lantern'],
+  ['Repository for CDC Outbreak Agent (opens in a new tab)', 'https://github.com/NeelVadlamudi/cdc-outbreak-dashboard'],
   ['Repository for Demand Pulse (opens in a new tab)', 'https://github.com/NeelVadlamudi/demand-pulse'],
-  ['Repository for CDC (opens in a new tab)', 'https://github.com/NeelVadlamudi/cdc-outbreak-dashboard'],
-  ['Repository for Mirage (opens in a new tab)', 'https://github.com/NeelVadlamudi/mirage'],
-];
-
-const shots = [
-  [/Screenshot of the live Lantern board/, 'https://neelvadlamudi.github.io/lantern/'],
-  [/Screenshot of the live Demand Pulse board/, 'https://neelvadlamudi.github.io/demand-pulse/'],
-  [/Screenshot of the live CDC respiratory virus dashboard/, 'https://neelvadlamudi.github.io/cdc-outbreak-dashboard/'],
-  [/Screenshot of the live Mirage board/, 'https://neelvadlamudi.github.io/mirage/'],
 ];
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -50,21 +41,38 @@ test.afterEach(async ({}, testInfo) => {
   expect(problems, problems.join('\n')).toEqual([]);
 });
 
+// Anchor jumps animate (scroll-behavior: smooth); wait for the target
+// heading to come to rest before measuring where it landed.
+async function settledHeading(page, id) {
+  let box;
+  await expect.poll(async () => {
+    const first = await page.locator(`#${id} h2`).first().boundingBox();
+    await page.waitForTimeout(60);
+    box = await page.locator(`#${id} h2`).first().boundingBox();
+    return !!first && !!box && Math.abs(first.y - box.y) < 0.5;
+  }, { timeout: 5000 }).toBe(true);
+  return box;
+}
+
 test('nav links scroll to the right section', async ({ page }) => {
-  const header = page.locator('.site-header');
-  for (const [name, id] of [['Work', 'work-title'], ['Experience', 'experience-title'], ['Contact', 'contact-title']]) {
+  const mobile = page.viewportSize().width <= 760;
+  const cases = [
+    ['Evidence', 'evidence'],
+    ...(mobile ? [] : [['Fit', 'fit'], ['Projects', 'projects']]),
+    ['Contact', 'contact'],
+  ];
+  const headerBox = await page.locator('.site-header').boundingBox();
+  for (const [name, id] of cases) {
     await page.getByRole('link', { name, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`#${id.replace('-title', '')}$`));
-    const heading = page.locator(`#${id}`);
-    await expect(heading).toBeInViewport();
-    const headingBox = await heading.boundingBox();
-    const headerBox = await header.boundingBox();
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    const headingBox = await settledHeading(page, id);
     expect(headingBox.y).toBeGreaterThanOrEqual(headerBox.height - 1);
+    expect(headingBox.y).toBeLessThan(page.viewportSize().height);
   }
 });
 
 test('project links open the live sites and repositories', async ({ page }) => {
-  const cases = [...liveSites, ...repositories, ...shots];
+  const cases = [...liveSites, ...repositories];
   for (const [name, url] of cases) {
     const link = page.getByRole('link', { name }).first();
     await expect(link).toHaveAttribute('href', url);
@@ -83,13 +91,53 @@ test('live project sites return 200', async ({ request }) => {
   }
 });
 
-test('hover and focus states are visible', async ({ page }) => {
-  const work = page.getByRole('link', { name: 'Work', exact: true });
-  const before = await work.evaluate((element) => getComputedStyle(element).color);
-  await work.hover();
-  await expect.poll(() => work.evaluate((element) => getComputedStyle(element).color)).not.toBe(before);
+test('hero visual shows the Lantern board screenshot', async ({ page }) => {
+  const img = page.locator('.hero-visual img');
+  await expect(img).toHaveAttribute('alt', 'Screenshot of the live Lantern board');
+  await expect(img).toHaveAttribute('src', /lantern\.webp/);
+  const loaded = await img.evaluate((el) => el.complete && el.naturalWidth > 0);
+  expect(loaded).toBe(true);
+});
 
-  const button = page.getByRole('link', { name: 'See the work' });
+test('lens buttons refocus the proof and mute off-lane projects', async ({ page }) => {
+  const panelTitle = page.locator('#lensPanel h3');
+  const before = await panelTitle.textContent();
+  await page.getByRole('button', { name: /Data Scientist \/ ML Engineer/ }).click();
+  await expect(panelTitle).not.toHaveText(before);
+  await expect(page.getByRole('button', { name: /Data Scientist \/ ML Engineer/ })).toHaveClass(/active/);
+  // Demand Pulse is not in the ml lane list... it is; Lantern is not muted
+  // for ml either. Use the de lens: the classifier (ml/risk/decision) mutes.
+  await page.getByRole('button', { name: /Data Engineer \/ Analytics Engineer/ }).click();
+  const classifier = page.locator('.project', { hasText: 'Customer Default Risk Classifier' });
+  await expect(classifier).toHaveClass(/is-muted/);
+  const lantern = page.locator('.project', { hasText: 'Lantern' }).first();
+  await expect(lantern).not.toHaveClass(/is-muted/);
+  await page.getByRole('button', { name: /All signals/ }).click();
+  await expect(classifier).not.toHaveClass(/is-muted/);
+  await expect(panelTitle).toHaveText(before);
+});
+
+test('project toggle expands and collapses the extra context', async ({ page }) => {
+  const card = page.locator('.project').first();
+  // Locate by class, not by name: the button's accessible name changes
+  // to 'Less context' once expanded, which would orphan a name locator.
+  const toggle = card.locator('.project-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveText('Less context');
+  await expect(card).toHaveClass(/expanded/);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(card).not.toHaveClass(/expanded/);
+});
+
+test('hover and focus states are visible', async ({ page }) => {
+  const nav = page.getByRole('link', { name: 'Evidence', exact: true });
+  const before = await nav.evaluate((element) => getComputedStyle(element).color);
+  await nav.hover();
+  await expect.poll(() => nav.evaluate((element) => getComputedStyle(element).color)).not.toBe(before);
+
+  const button = page.getByRole('link', { name: 'Email', exact: true });
   const fill = await button.evaluate((element) => getComputedStyle(element).backgroundColor);
   await button.hover();
   await expect.poll(() => button.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(fill);
@@ -106,29 +154,40 @@ test('hover and focus states are visible', async ({ page }) => {
 });
 
 test('keyboard tab order follows the page', async ({ page }) => {
+  // At <=760px the design hides the Fit and Projects nav links, so they
+  // are not in the tab order there.
+  const mobile = page.viewportSize().width <= 760;
   const expected = [
     'Skip to content',
-    'Neel Vadlamudi',
-    'Work',
-    'Experience',
+    'NV Neel Vadlamudi',
+    'Evidence',
+    ...(mobile ? [] : ['Fit', 'Projects']),
     'Contact',
-    'See the work',
     'Email',
-    /Screenshot of the live Lantern board/,
-    /Open live Lantern/,
-    /Repository for Lantern/,
-    /Screenshot of the live Demand Pulse board/,
-    /Open live Demand Pulse/,
-    /Repository for Demand Pulse/,
-    /Screenshot of the live CDC/,
-    /Open live CDC/,
-    /Repository for CDC/,
-    /Screenshot of the live Mirage board/,
-    /Open live Mirage/,
-    /Repository for Mirage/,
-    'v.n.v.bharath@gmail.com',
-    /LinkedIn/,
-    /GitHub/,
+    'Resume (PDF) (opens in a new tab)',
+    'LinkedIn (opens in a new tab)',
+    'GitHub (opens in a new tab)',
+    'All signals 00',
+    'Data Scientist / ML Engineer 01',
+    'Data Engineer / Analytics Engineer 02',
+    'Analytics & BI 03',
+    'Risk & Financial Analytics 04',
+    'Healthcare & Public Sector 05',
+    'Program & Project Delivery 06',
+    'More context',
+    'Open live Lantern (opens in a new tab)',
+    'Repository for Lantern (opens in a new tab)',
+    'More context',
+    'Open live CDC Outbreak Agent (opens in a new tab)',
+    'Repository for CDC Outbreak Agent (opens in a new tab)',
+    'More context',
+    'Open live Demand Pulse (opens in a new tab)',
+    'Repository for Demand Pulse (opens in a new tab)',
+    'More context',
+    'Email Neel',
+    'LinkedIn (opens in a new tab)',
+    'GitHub (opens in a new tab)',
+    'Hugging Face (opens in a new tab)',
   ];
 
   for (const name of expected) {
@@ -146,13 +205,19 @@ test('the page does not scroll sideways', async ({ page }) => {
 });
 
 test('contact links are the published addresses', async ({ page }) => {
-  await expect(page.getByRole('link', { name: 'v.n.v.bharath@gmail.com' })).toHaveAttribute('href', 'mailto:v.n.v.bharath@gmail.com');
-  await expect(page.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', 'https://www.linkedin.com/in/neel109');
-  await expect(page.getByRole('link', { name: 'GitHub (opens in a new tab)' })).toHaveAttribute('href', 'https://github.com/NeelVadlamudi');
   await expect(page.getByRole('link', { name: 'Email', exact: true })).toHaveAttribute('href', 'mailto:v.n.v.bharath@gmail.com');
+  await expect(page.getByRole('link', { name: 'Email Neel' })).toHaveAttribute('href', 'mailto:v.n.v.bharath@gmail.com');
+  await expect(page.getByRole('link', { name: 'LinkedIn (opens in a new tab)' }).last()).toHaveAttribute('href', 'https://www.linkedin.com/in/neel109');
+  await expect(page.getByRole('link', { name: 'GitHub (opens in a new tab)' }).last()).toHaveAttribute('href', 'https://github.com/NeelVadlamudi');
+  await expect(page.getByRole('link', { name: 'Hugging Face (opens in a new tab)' })).toHaveAttribute('href', 'https://huggingface.co/NeelVadlamudi1');
+  await expect(page.getByRole('link', { name: 'Resume (PDF) (opens in a new tab)' })).toHaveAttribute('href', /^data:application\/octet-stream;base64,JVBERi/);
 });
 
 test('every visible number is on the allowlist, and banned figures are absent', async ({ page }) => {
+  // The metrics count up when scrolled into view; wait for the animation
+  // to settle so the figures read are the final ones.
+  await page.locator('.metrics').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('.metric strong').last().textContent()).toBe('0.981');
   const text = await page.evaluate(() => {
     const parts = [document.body.innerText];
     document.querySelectorAll('[alt], [aria-label], [title]').forEach((element) => {
@@ -180,7 +245,7 @@ test('reduced motion removes transitions', async ({ browser }, testInfo) => {
   });
   const page = await context.newPage();
   await page.goto('/');
-  const motion = await page.locator('.hero .btn-primary').evaluate((element) => {
+  const motion = await page.locator('.hero .button.primary').evaluate((element) => {
     const style = getComputedStyle(element);
     const root = getComputedStyle(document.documentElement);
     return {
