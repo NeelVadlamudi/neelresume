@@ -1,0 +1,58 @@
+{
+ "source": "https://neelvadlamudi.github.io/lantern/data/board_data.json",
+ "read_on": "2026-12-28",
+ "from": "2026-09-29",
+ "to": "2026-12-27",
+ "late": 19505,
+ "compared": 168002,
+ "lines": [
+  {
+   "name": "Red Line",
+   "late": 6595,
+   "compared": 29106,
+   "share": 0.2266
+  },
+  {
+   "name": "Green Line D",
+   "late": 2973,
+   "compared": 16354,
+   "share": 0.1818
+  },
+  {
+   "name": "Green Line E",
+   "late": 3124,
+   "compared": 18027,
+   "share": 0.1733
+  },
+  {
+   "name": "Green Line B",
+   "late": 1834,
+   "compared": 15929,
+   "share": 0.1151
+  },
+  {
+   "name": "Blue Line",
+   "late": 2058,
+   "compared": 25889,
+   "share": 0.0795
+  },
+  {
+   "name": "Green Line C",
+   "late": 1252,
+   "compared": 16845,
+   "share": 0.0743
+  },
+  {
+   "name": "Orange Line",
+   "late": 1358,
+   "compared": 25044,
+   "share": 0.0542
+  },
+  {
+   "name": "Mattapan Line",
+   "late": 311,
+   "compared": 20808,
+   "share": 0.0149
+  }
+ ]
+}
