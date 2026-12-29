@@ -13,7 +13,7 @@ once(all('.pipe'), e => e.classList.add('seen'), { threshold: 0, rootMargin: '0p
 once(all('[data-to]'), el => {
   const to = +el.dataset.to, dec = +(el.dataset.dec || 0), end = el.dataset.end || '', show = v => { el.textContent = (el.dataset.pre || '') + v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + end; };
   if (calm) return; const t0 = performance.now();
-  (function tick(t) { const p = Math.max(0, Math.min(1, (t - t0) / 1300)), k = 1 - (1 - p) ** 4; show(to * k); if (p < 1) requestAnimationFrame(tick); })(t0);
+  (function tick(t) { const p = Math.max(0, Math.min(1, (t - t0) / 1300)), k = 1 - (1 - p) ** 4; show(to * k); if (p < 1) requestAnimationFrame(tick); })(t0); setTimeout(() => show(to), 1500); // the true number always lands, even where animation is frozen
 }, { threshold: 0.6 });
 
 /* light follows the pointer across the iron */
