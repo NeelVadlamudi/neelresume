@@ -113,7 +113,7 @@ const SKILLS = [
   ['AI agents (LLM)', { 4: 'An assistant that looks up CDC data before it answers.' }],
   ['R', { 0: 'Study analyses, alongside Python.' }],
   ['Azure, Kubernetes', { 1: 'One shared online workspace for a five-agency team, up 99.7% of the time.' }],
-  ['Power BI, Excel', { 0: 'Charts and live demos for physicians.', 2: 'Reports for 50+ branches.', 3: 'The equipment checkout tracker for the recreation center.' }],
+  ['Power BI, Excel', { 0: 'Charts and live demos for physicians.', 2: 'Reports for 50+ branches.' }],
   ['Testing and rollout', { 2: 'Tested new software with users and two outside companies, then approved the launch.', 4: 'The checks that stop a bad train board.' }]];
 window.SKILL_DATA = { PLACES, SKILLS };
 const grid = $('board'); let on = null;
